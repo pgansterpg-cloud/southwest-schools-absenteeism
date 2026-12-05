@@ -1,3 +1,5 @@
+-- VIEW: every chronic absenteeism row from ca_clean, with ncessch from the 
+-- crosswalk where it matches. LEFT JOIN keeps state/district and unmatched rows.
 DROP VIEW IF EXISTS ca_with_ids;
 
 CREATE VIEW ca_with_ids AS (
@@ -14,3 +16,13 @@ CREATE VIEW ca_with_ids AS (
 	LEFT JOIN school_id_crosswalk AS sc 
 	ON LEFT (ca.org_code, 2) ||'-'|| ca.org_code = sc.seasch
 );
+
+-- Make sure we have the same amount of rows (2532, which includes state and district rows) 
+SELECT COUNT(*) 
+FROM ca_with_ids;
+
+-- find where ncessch is null
+-- Expected 17 (14 state/districts rows + 3 unmatched school rows)
+SELECT COUNT(*) 
+FROM ca_with_ids 
+WHERE ncessch IS NULL;
