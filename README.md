@@ -1,3 +1,66 @@
+# Chronic Absenteeism in the Southwest and CCSD 
+
+There are two versions v1 compares the Southwest(2022-23), 
+v2 is a deeper dive on CCSD with a Python pipeline (2019 - 2026).
+
+## Version 2: CCSD Deep Dive 
+
+### Questions 
+I currently work at CCSD with special education kids and personally see how much being chronically absent can affect a kid's behavior so I wanted to see this data at a larger scale. 
+
+I really think knowing the data is important because missing school is linked to falling behind in subjects and is also linked to dropping out. 
+I personally feel too public school is where a lot of critical social skills develop.  
+
+- Did CCSD's chronic absenteeism improve after the 2021-22 peak, and was the improvement even across schools? 
+    
+    - What was the peak of chronic absenteeism in Clark County and in the State? 
+
+    - What are the rates now in 2026? 
+
+    - Did all schools improve at the same rate? 
+        - How many schools improved, and how many got worse? 
+
+    - What school levels improved the most?
+
+### Dashboard 
+[**View the interactive Tableau dashboard**] (https://public.tableau.com/app/profile/preston.gunter/viz/CCSDChronicAbsenteeismRecoverySince2022/Dashboard1)
+
+
+### Findings
+
+Chronic absenteeism peaked in 2022 in Clark at 40.6%, with the state rate at 36.0%. As of 2026, the Clark County rate is 27.0% (a 13.6-point drop) and the state rate is 25.5%. Both are still above pre-pandemic levels, which were 21.9% for Clark and 18.8% for the state in 2019.
+
+A total of 342 of 351 schools have improved since 2022, while 9 schools have actually gotten worse. 248 schools have seen a drop of 10 or more points, and the average school dropped about 14 points.
+
+Elementary schools have seen the biggest improvement (14.9 points), followed by middle schools (14.5 points). High schools still have the highest chronic absenteeism rates in the district (31.7%) and dropped the least, about 11 points.
+
+### Limitations 
+
+- **Timing, not cause.** The data shows when rates dropped, not why they dropped. Post-COVID recovery and other initiatives like Every Day Matters all happened around the same time.
+
+- **Starting from the peak.** School-level change is measured from the 2022 peak. Starting at the worst year makes improvement look large; the 2019 baseline in the trend shows Clark hasn't fully recovered. 
+
+- **Special and alternative schools are excluded from the level comparison.** They have a small enrollment and different absence drivers (medical needs, transportation, behavioral problems). 
+
+- **No clean comparison group.** Every Day Matters started in 2023-24, after Clark was already dropping, and other Nevada districts ran their own attendance programs. 
+
+**Only schools with data in both years.** The 342 of 351 count leaves out schools that opened, closed, or had rates suppressed for privacy (under 2% of rows per year). 
+
+### Pipeline
+
+```
+Urban Institute API (school IDs) ──┐
+                                    ├─→ Python ─→ PostgreSQL (Neon) ─→ SQL cleaning, joins, views ─→ CSV exports ─→ Tableau Public
+Nevada Report Card CSV (absences) ──┘
+```
+
+- **Crosswalk (`pipeline/fetch_directory.py`).** Pulls every Nevada school from the Urban Institute Education Data API into `school_id_crosswalk`, linking the state's school codes to federal NCES IDs. Joins use IDs instead of school names, because names change across years. The load uses `ON CONFLICT DO UPDATE`, so it can be re-run without creating duplicates.
+- **Raw load (`pipeline/load_ca.py`).** Reads the Nevada Report Card export, skips the extra header rows, and loads it as-is into `ca_raw`. The table is cleared and reloaded in one transaction, so a failed run never leaves half-loaded data.
+- **Cleaning (`sql/ca_clean.sql`).** Converts rates to numbers, turns suppression codes (`-`, `<5`, `>95`) into NULLs with a note explaining why, parses the school year, and labels each row as school, district, or state. The raw table stays untouched.
+- **Joining (`sql/ca_with_ids.sql`).** Matches absenteeism rows to the crosswalk on school code (2,515 of 2,518 school rows matched; the 3 misses are schools that opened after the 2022 directory).
+- **Analysis (`sql/analysis_v2.sql`).** Views for the Clark vs. state trend (`ca_trend`) and each school's 2022-to-2026 change (`ca_change`), exported to `data/tableau/` for the dashboard.
+- **Credentials** are stored in an environment variable (`DATABASE_URL`), never in the code or the repo.
+
 # Chronic Absenteeism in the Southwest (2022–23)
 
 How does chronic absenteeism in Nevada compare to Arizona, Utah, and New Mexico, and where within Nevada is it concentrated?
